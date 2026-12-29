@@ -21,7 +21,7 @@
   GameEngine.registerPhase({
     level: 4,
     levelName: "Industrial Empire",
-    phase: 4,
+    phase: 3,
     title: "Respond to Seasonal Demand",
     mount(api) {
       const state = {
@@ -219,7 +219,7 @@
         api.container.innerHTML = `
           <section class="phase-banner">
             <div>
-              <h2>Level 4, Phase 4 (Phase 19): Respond to Seasonal Demand</h2>
+              <h2>Level 4, Phase 3 (Phase 18): Respond to Seasonal Demand</h2>
               <p>Current Season: <strong>${cur.emoji} ${cur.name}</strong> (Season #${state.seasonsPassed}) • Buy off-season discounts and sell during peak season!</p>
             </div>
             <button id="btn-next-season" class="btn btn-primary">⏭️ Advance to ${nxt.emoji} ${nxt.name}</button>

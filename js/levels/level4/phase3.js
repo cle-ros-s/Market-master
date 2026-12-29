@@ -13,7 +13,7 @@
   GameEngine.registerPhase({
     level: 4,
     levelName: "Industrial Empire",
-    phase: 3,
+    phase: 4,
     title: "Manage Multiple Supply Chains",
     mount(api) {
       const state = {
@@ -201,7 +201,7 @@
         api.container.innerHTML = `
           <section class="phase-banner">
             <div>
-              <h2>Level 4, Phase 3 (Phase 18): Manage Multiple Supply Chains</h2>
+              <h2>Level 4, Phase 4 (Phase 19): Manage Multiple Supply Chains</h2>
               <p>Turn ${state.turn} • Coordinate parallel supplier orders with different lead times so your warehouse never sits idle!</p>
             </div>
             <button id="btn-next-turn" class="btn btn-primary">⏭️ Advance Turn (Move Shipments)</button>
