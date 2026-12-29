@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Market Master — 5 Levels, 25 Phases</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Header & HUD -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">🏪</span>
+        <div>
+          <h1>Market Master</h1>
+          <p id="current-stage-label" class="stage-subtitle">Level 1: Local Market • Phase 1</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill cash">
+          <span class="stat-label">Cash</span>
+          <span id="hud-cash" class="stat-value">$200</span>
+        </div>
+        <div class="stat-pill inventory">
+          <span class="stat-label">Inventory</span>
+          <span id="hud-inventory-count" class="stat-value">0 items</span>
+        </div>
+        <div class="stat-pill progress">
+          <span class="stat-label">Phases Done</span>
+          <span id="hud-phases-done" class="stat-value">0 / 25</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-map" class="btn btn-secondary">🗺️ Levels (5×5)</button>
+        <button id="btn-reset-phase" class="btn btn-ghost" title="Restart current phase">↺ Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Playable Stage -->
+    <main id="stage" class="stage"></main>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Level & Phase Map Modal -->
+    <div id="map-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <div class="modal-backdrop" data-close-modal="map-modal"></div>
+      <div class="modal-content modal-lg">
+        <div class="modal-header">
+          <h2 id="map-title">Campaign Map — 5 Levels × 5 Phases</h2>
+          <button class="icon-btn" data-close-modal="map-modal" aria-label="Close">✕</button>
+        </div>
+        <div id="map-grid" class="map-grid"></div>
+      </div>
+    </div>
+
+    <!-- Phase Complete Modal -->
+    <div id="complete-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+      <div class="modal-backdrop" data-close-modal="complete-modal"></div>
+      <div class="modal-content">
+        <div class="complete-badge">🏆</div>
+        <h2 id="complete-title">Phase Complete!</h2>
+        <p id="complete-summary" class="complete-summary"></p>
+        <div id="complete-stats" class="complete-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-replay-phase" class="btn btn-secondary">Replay Phase</button>
+          <button id="btn-next-phase" class="btn btn-primary">Next Phase →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core Engine & Levels -->
+  <script src="js/engine.js"></script>
+  <script src="js/levels/level1/phase1.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
