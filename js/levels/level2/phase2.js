@@ -1,115 +1,102 @@
 /**
- * Level 2: City Market — Phase 2: Manage Multiple Products
- * Teaches managing a 6-product catalog across 3 categories (Produce, Textiles, Crafts)
- * with rotating category demand cycles and portfolio diversification.
+ * Level 2: City Market — Phase 2 (Phase 7 overall): Handle Changing Purchase Prices
+ * Teaches players to track volatile wholesale purchase prices, spot price drops
+ * and historic lows, and protect margins against fixed retail sell prices.
  */
 (() => {
-  const CATEGORIES = ["Produce", "Textiles", "Crafts"];
-
-  const PRODUCTS = [
-    { id: "grapes", name: "City Grapes", emoji: "🍇", category: "Produce", base: 18 },
-    { id: "cheese", name: "Artisan Cheese", emoji: "🧀", category: "Produce", base: 26 },
-    { id: "scarves", name: "Silk Scarves", emoji: "🧣", category: "Textiles", base: 42 },
-    { id: "coats", name: "Wool Coats", emoji: "🧥", category: "Textiles", base: 60 },
-    { id: "candles", name: "Scented Candles", emoji: "🕯️", category: "Crafts", base: 30 },
-    { id: "watches", name: "Pocket Watches", emoji: "⌚", category: "Crafts", base: 85 },
+  const GOODS = [
+    { id: "coffee", name: "Roasted Coffee", emoji: "☕", retailSell: 32, minBuy: 14, maxBuy: 34 },
+    { id: "chocolate", name: "Craft Chocolate", emoji: "🍫", retailSell: 46, minBuy: 20, maxBuy: 48 },
+    { id: "perfume", name: "Perfume Bottles", emoji: "🧴", retailSell: 72, minBuy: 34, maxBuy: 76 },
+    { id: "brooches", name: "Silver Brooches", emoji: "💎", retailSell: 112, minBuy: 56, maxBuy: 118 },
   ];
+
+  function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
 
   GameEngine.registerPhase({
     level: 2,
     levelName: "City Market",
     phase: 2,
-    title: "Manage Multiple Products",
+    title: "Handle Changing Purchase Prices",
     mount(api) {
       const state = {
-        cash: 450,
-        round: 1,
-        activeCategory: "All",
-        boomingCategory: "Produce",
-        discountCategory: "Textiles",
-        peakUniqueOwned: 0,
-        profitableTrades: 0,
-        categorySales: { Produce: 0, Textiles: 0, Crafts: 0 },
+        cash: 350,
+        quoteNum: 1,
+        netProfit: 0,
+        dropBuys: 0,
+        historicLowBuys: 0,
         completed: false,
         inventory: {},
-        prices: {},
+        buyPrices: {},
+        prevBuyPrices: {},
       };
 
-      PRODUCTS.forEach((p) => {
-        state.inventory[p.id] = { qty: 0, costBasis: 0 };
+      GOODS.forEach((g) => {
+        state.inventory[g.id] = { qty: 0, costBasis: 0 };
+        const start = Math.round((g.minBuy + g.maxBuy) / 2);
+        state.prevBuyPrices[g.id] = start;
+        state.buyPrices[g.id] = start;
       });
 
-      function rollRound() {
-        const boomIdx = (state.round - 1) % CATEGORIES.length;
-        const discIdx = (state.round) % CATEGORIES.length;
-        state.boomingCategory = CATEGORIES[boomIdx];
-        state.discountCategory = CATEGORIES[discIdx];
+      function isHistoricLow(good, price) {
+        const threshold = good.minBuy + Math.floor((good.maxBuy - good.minBuy) * 0.25);
+        return price <= threshold;
+      }
 
-        PRODUCTS.forEach((p) => {
-          const isBoom = p.category === state.boomingCategory;
-          const isDisc = p.category === state.discountCategory;
-          let buy, sell;
-          if (isBoom) {
-            buy = Math.round(p.base * 1.15);
-            sell = Math.round(p.base * 1.55);
-          } else if (isDisc) {
-            buy = Math.round(p.base * 0.72);
-            sell = Math.round(p.base * 0.92);
-          } else {
-            buy = p.base;
-            sell = Math.round(p.base * 1.18);
-          }
-          state.prices[p.id] = { buy, sell, isBoom, isDisc };
+      function rollQuotes() {
+        GOODS.forEach((g) => {
+          state.prevBuyPrices[g.id] = state.buyPrices[g.id];
+          state.buyPrices[g.id] = randomInt(g.minBuy, g.maxBuy);
         });
+
+        // Guarantee at least one historic low so players always have a smart entry
+        const hasLow = GOODS.some((g) => isHistoricLow(g, state.buyPrices[g.id]));
+        if (!hasLow) {
+          const pick = GOODS[randomInt(0, GOODS.length - 1)];
+          state.buyPrices[pick.id] = pick.minBuy + randomInt(0, 2);
+        }
       }
 
       function getTotalItems() {
         return Object.values(state.inventory).reduce((s, item) => s + item.qty, 0);
       }
 
-      function getUniqueOwnedCount() {
-        return PRODUCTS.filter((p) => state.inventory[p.id].qty > 0).length;
-      }
-
-      function getCategoriesSoldCount() {
-        return CATEGORIES.filter((c) => state.categorySales[c] > 0).length;
-      }
-
       function getObjectives() {
-        const uniqueNow = getUniqueOwnedCount();
-        state.peakUniqueOwned = Math.max(state.peakUniqueOwned, uniqueNow);
-        const catsSold = getCategoriesSoldCount();
-
         return [
           {
-            text: "Hold 4+ different products in inventory at once",
-            progress: `Peak: ${Math.min(state.peakUniqueOwned, 4)} / 4 products`,
-            done: state.peakUniqueOwned >= 4,
+            text: "Buy at least 3 items right after a Price Drop (▼)",
+            progress: `${Math.min(state.dropBuys, 3)} / 3`,
+            done: state.dropBuys >= 3,
           },
           {
-            text: "Make a profitable sale in all 3 categories",
-            progress: `${catsSold} / 3 categories (${CATEGORIES.filter((c) => state.categorySales[c] > 0).join(", ") || "None"})`,
-            done: catsSold === 3,
+            text: "Buy at least 2 items at a Historic Low (★)",
+            progress: `${Math.min(state.historicLowBuys, 2)} / 2`,
+            done: state.historicLowBuys >= 2,
           },
           {
-            text: "Complete 6 profitable sales",
-            progress: `${Math.min(state.profitableTrades, 6)} / 6 trades`,
-            done: state.profitableTrades >= 6,
+            text: "Earn $220+ in Net Profit",
+            progress: `$${state.netProfit} / $220`,
+            done: state.netProfit >= 220,
           },
           {
-            text: "Reach $750+ Cash",
-            progress: `$${state.cash} / $750`,
-            done: state.cash >= 750,
+            text: "Reach $600+ Cash",
+            progress: `$${state.cash} / $600`,
+            done: state.cash >= 600,
           },
         ];
       }
 
-      function buyProduct(id, qty) {
+      function buyGood(id, qty) {
         if (state.completed) return;
-        const prod = PRODUCTS.find((p) => p.id === id);
-        if (!prod) return;
+        const good = GOODS.find((g) => g.id === id);
+        if (!good) return;
 
-        const total = state.prices[id].buy * qty;
+        const price = state.buyPrices[id];
+        const prev = state.prevBuyPrices[id];
+        const total = price * qty;
+
         if (state.cash < total) {
           api.showToast(`Not enough cash! Need $${total}.`, "error");
           return;
@@ -118,43 +105,46 @@
         state.cash -= total;
         state.inventory[id].qty += qty;
         state.inventory[id].costBasis += total;
-        api.showToast(`Bought ${qty}× ${prod.name} for $${total}.`, "success");
-        render();
-        checkCompletion();
-      }
 
-      function sellProduct(id, qty) {
-        if (state.completed) return;
-        const prod = PRODUCTS.find((p) => p.id === id);
-        const inv = state.inventory[id];
-        if (!prod || inv.qty < qty || qty <= 0) return;
+        const dropped = price < prev;
+        const low = isHistoricLow(good, price);
 
-        const revenue = state.prices[id].sell * qty;
-        const costRemoved = Math.round((inv.costBasis / inv.qty) * qty);
-        const profit = revenue - costRemoved;
+        if (dropped) state.dropBuys += qty;
+        if (low) state.historicLowBuys += qty;
 
-        inv.qty -= qty;
-        inv.costBasis = inv.qty === 0 ? 0 : Math.max(0, inv.costBasis - costRemoved);
-        state.cash += revenue;
-
-        if (profit > 0) {
-          state.profitableTrades += 1;
-          state.categorySales[prod.category] += 1;
-          api.showToast(`Sold ${qty}× ${prod.name} for $${revenue} (+$${profit} profit).`, "success");
+        if (price >= good.retailSell) {
+          api.showToast(`Careful! Bought ${good.name} above retail ($${good.retailSell}). Wait for dips!`, "error");
+        } else if (low) {
+          api.showToast(`★ Historic Low! Bought ${qty}× ${good.name} at $${price} (margin +$${good.retailSell - price}).`, "success");
         } else {
-          api.showToast(`Sold ${qty}× ${prod.name} for $${revenue} (${profit >= 0 ? "+" : "-"}$${Math.abs(profit)}).`, "warn");
+          api.showToast(`Bought ${qty}× ${good.name} for $${total}.`, "success");
         }
 
         render();
         checkCompletion();
       }
 
-      function nextRound() {
+      function sellGood(id, qty) {
         if (state.completed) return;
-        state.round += 1;
-        rollRound();
-        api.showToast(`Round ${state.round}: ${state.boomingCategory} is booming, ${state.discountCategory} is discounted!`, "success");
+        const good = GOODS.find((g) => g.id === id);
+        const inv = state.inventory[id];
+        if (!good || inv.qty < qty || qty <= 0) return;
+
+        const revenue = good.retailSell * qty;
+        const costRemoved = Math.round((inv.costBasis / inv.qty) * qty);
+        const profit = revenue - costRemoved;
+
+        inv.qty -= qty;
+        inv.costBasis = inv.qty === 0 ? 0 : Math.max(0, inv.costBasis - costRemoved);
+        state.cash += revenue;
+        state.netProfit += profit;
+
+        api.showToast(
+          `Sold ${qty}× ${good.name} at retail $${good.retailSell} (${profit >= 0 ? "+" : "-"}$${Math.abs(profit)} profit).`,
+          profit >= 0 ? "success" : "error"
+        );
         render();
+        checkCompletion();
       }
 
       function checkCompletion() {
@@ -162,12 +152,12 @@
         if (!state.completed && objectives.every((o) => o.done)) {
           state.completed = true;
           api.completePhase(
-            "You've mastered managing a multi-product City Market portfolio across Produce, Textiles, and Crafts!",
+            "You've mastered handling volatile wholesale prices — timing dips and historic lows locks in huge margins!",
             [
               { label: "Final Cash", value: `$${state.cash}` },
-              { label: "Rounds Played", value: `Round ${state.round}` },
-              { label: "Profitable Sales", value: `${state.profitableTrades}` },
-              { label: "Peak Product Variety", value: `${state.peakUniqueOwned} / 6` },
+              { label: "Net Profit", value: `+$${state.netProfit}` },
+              { label: "Price-Drop Buys", value: `${state.dropBuys}` },
+              { label: "Historic Low Buys", value: `${state.historicLowBuys}` },
             ]
           );
         }
@@ -177,66 +167,57 @@
         api.updateHud({ cash: state.cash, inventoryCount: getTotalItems() });
         const objectives = getObjectives();
 
-        const visibleProducts =
-          state.activeCategory === "All"
-            ? PRODUCTS
-            : PRODUCTS.filter((p) => p.category === state.activeCategory);
+        const cardsHtml = GOODS.map((good) => {
+          const inv = state.inventory[good.id];
+          const buy = state.buyPrices[good.id];
+          const prev = state.prevBuyPrices[good.id];
+          const delta = buy - prev;
+          const margin = good.retailSell - buy;
+          const low = isHistoricLow(good, buy);
+          const avgCost = inv.qty > 0 ? Math.round(inv.costBasis / inv.qty) : 0;
 
-        const filterButtons = ["All", ...CATEGORIES]
-          .map(
-            (cat) => `
-            <button class="btn btn-sm ${state.activeCategory === cat ? "btn-primary" : "btn-secondary"}" data-cat="${cat}">
-              ${cat}
-            </button>`
-          )
-          .join("");
+          let badge = `<span class="price-badge badge-fair">Steady</span>`;
+          if (low) badge = `<span class="price-badge badge-low">★ Historic Low</span>`;
+          else if (buy >= good.retailSell) badge = `<span class="price-badge badge-high">Overpriced!</span>`;
+          else if (delta < 0) badge = `<span class="price-badge badge-low">▼ -$${Math.abs(delta)}</span>`;
+          else if (delta > 0) badge = `<span class="price-badge badge-high">▲ +$${delta}</span>`;
 
-        const cardsHtml = visibleProducts
-          .map((prod) => {
-            const inv = state.inventory[prod.id];
-            const p = state.prices[prod.id];
-            const avgCost = inv.qty > 0 ? Math.round(inv.costBasis / inv.qty) : 0;
-
-            let badge = `<span class="price-badge badge-fair">${prod.category}</span>`;
-            if (p.isBoom) badge = `<span class="price-badge badge-low">🔥 ${prod.category} Boom</span>`;
-            else if (p.isDisc) badge = `<span class="price-badge badge-high">❄️ ${prod.category} Sale</span>`;
-
-            return `
-              <div class="resource-card ${p.isBoom ? "deal-low" : ""}">
-                <div class="resource-top">
-                  <div class="resource-title">
-                    <span class="resource-emoji">${prod.emoji}</span>
-                    <div>
-                      <div class="resource-name">${prod.name}</div>
-                      <div class="resource-owned">Owned: ${inv.qty}${inv.qty > 0 ? ` (Avg $${avgCost})` : ""}</div>
-                    </div>
-                  </div>
-                  ${badge}
-                </div>
-
-                <div class="price-row">
+          return `
+            <div class="resource-card ${low ? "deal-low" : buy >= good.retailSell ? "urgent-card" : ""}">
+              <div class="resource-top">
+                <div class="resource-title">
+                  <span class="resource-emoji">${good.emoji}</span>
                   <div>
-                    <span class="price-meta">Buy</span>
-                    <div class="price-current">$${p.buy}</div>
-                  </div>
-                  <div style="text-align:right">
-                    <span class="price-meta">Sell</span>
-                    <div class="price-current" style="color:var(--primary)">$${p.sell}</div>
+                    <div class="resource-name">${good.name}</div>
+                    <div class="resource-owned">Owned: ${inv.qty}${inv.qty > 0 ? ` (Avg $${avgCost})` : ""}</div>
                   </div>
                 </div>
+                ${badge}
+              </div>
 
-                <div class="buy-controls">
-                  <button class="btn btn-secondary btn-sm" data-buy="${prod.id}" ${state.cash >= p.buy ? "" : "disabled"}>
-                    Buy 1 ($${p.buy})
-                  </button>
-                  <button class="btn btn-primary btn-sm" data-sell="${prod.id}" ${inv.qty >= 1 ? "" : "disabled"}>
-                    Sell 1 ($${p.sell})
-                  </button>
+              <div class="price-row">
+                <div>
+                  <span class="price-meta">Wholesale Buy</span>
+                  <div class="price-current">$${buy}</div>
+                </div>
+                <div style="text-align:right">
+                  <span class="price-meta">Fixed Retail Sell</span>
+                  <div class="price-current" style="color:var(--primary)">$${good.retailSell}</div>
+                  <div class="price-meta">Margin: ${margin >= 0 ? "+" : "-"}$${Math.abs(margin)}</div>
                 </div>
               </div>
-            `;
-          })
-          .join("");
+
+              <div class="buy-controls">
+                <button class="btn btn-secondary btn-sm" data-buy="${good.id}" data-qty="1" ${state.cash >= buy ? "" : "disabled"}>
+                  Buy 1 ($${buy})
+                </button>
+                <button class="btn btn-primary btn-sm" data-sell="${good.id}" data-qty="${inv.qty}" ${inv.qty >= 1 ? "" : "disabled"}>
+                  Sell All (${inv.qty})
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
 
         const objectivesHtml = objectives
           .map(
@@ -254,17 +235,17 @@
         api.container.innerHTML = `
           <section class="phase-banner">
             <div>
-              <h2>Level 2, Phase 2: Manage Multiple Products</h2>
-              <p>Round ${state.round} • <strong>🔥 Booming:</strong> ${state.boomingCategory} • <strong>❄️ Discounted:</strong> ${state.discountCategory}</p>
+              <h2>Level 2, Phase 2 (Phase 7): Handle Changing Purchase Prices</h2>
+              <p>Quote #${state.quoteNum} • Retail prices are fixed, but wholesale supplier costs swing wildly. Buy the dips!</p>
             </div>
-            <button id="btn-next-round" class="btn btn-primary">⏭️ Next City Round</button>
+            <button id="btn-next-quote" class="btn btn-primary">📉 Next Supplier Quote</button>
           </section>
 
           <div class="stage-grid">
             <section class="panel">
-              <div class="panel-header" style="flex-wrap:wrap">
-                <h3>City Market Catalog (6 Products)</h3>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">${filterButtons}</div>
+              <div class="panel-header">
+                <h3>City Wholesale Exchange</h3>
+                <span class="stage-subtitle">Net Profit: <strong>${state.netProfit >= 0 ? "+" : "-"}$${Math.abs(state.netProfit)}</strong></span>
               </div>
               <div class="market-grid">${cardsHtml}</div>
             </section>
@@ -272,53 +253,35 @@
             <aside class="sidebar-stack">
               <section class="panel">
                 <div class="panel-header">
-                  <h3>Phase 2 Objectives</h3>
+                  <h3>Phase Objectives</h3>
                 </div>
                 <ul class="objective-list">${objectivesHtml}</ul>
               </section>
 
-              <section class="panel">
-                <div class="panel-header">
-                  <h3>Category Cycle</h3>
-                </div>
-                <div class="inventory-list">
-                  <div class="inventory-row">
-                    <span>🔥 Booming (+55% Sell)</span>
-                    <strong>${state.boomingCategory}</strong>
-                  </div>
-                  <div class="inventory-row">
-                    <span>❄️ Discounted (-28% Buy)</span>
-                    <strong>${state.discountCategory}</strong>
-                  </div>
-                </div>
-              </section>
-
               <div class="tip-box">
-                💡 <strong>City Tip:</strong> Buy from the <strong>Discounted</strong> category now—it rotates into <strong>Booming</strong> on the next round!
+                💡 <strong>Wholesale Tip:</strong> Never buy when the wholesale price is above the fixed retail sell price! Click <em>Next Supplier Quote</em> to wait for <strong>▼ Price Drops</strong> and <strong>★ Historic Lows</strong>.
               </div>
             </aside>
           </div>
         `;
 
-        api.container.querySelectorAll("[data-cat]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            state.activeCategory = btn.dataset.cat;
-            render();
-          });
-        });
-
         api.container.querySelectorAll("[data-buy]").forEach((btn) => {
-          btn.addEventListener("click", () => buyProduct(btn.dataset.buy, 1));
+          btn.addEventListener("click", () => buyGood(btn.dataset.buy, Number(btn.dataset.qty)));
         });
 
         api.container.querySelectorAll("[data-sell]").forEach((btn) => {
-          btn.addEventListener("click", () => sellProduct(btn.dataset.sell, 1));
+          btn.addEventListener("click", () => sellGood(btn.dataset.sell, Number(btn.dataset.qty)));
         });
 
-        api.container.querySelector("#btn-next-round").addEventListener("click", nextRound);
+        api.container.querySelector("#btn-next-quote").addEventListener("click", () => {
+          state.quoteNum += 1;
+          rollQuotes();
+          api.showToast(`Supplier Quote #${state.quoteNum} received!`, "success");
+          render();
+        });
       }
 
-      rollRound();
+      rollQuotes();
       render();
       return () => {};
     },
